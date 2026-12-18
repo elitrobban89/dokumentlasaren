@@ -38,7 +38,13 @@ public class MongoConfig {
         if (uri == null || uri.isBlank()) {
             throw new IllegalStateException("MONGO_URI saknas.");
         }
-        return MongoClients.create(uri);
+        try {
+            return MongoClients.create(uri.strip());
+        } catch (IllegalArgumentException e) {
+            // Adressen skrivs aldrig ut: den innehåller lösenordet.
+            throw new IllegalStateException("MONGO_URI har fel format: " + e.getMessage()
+                    + ". Tecken som % @ : / ? # i lösenordet måste skrivas som %25 %40 %3A %2F %3F %23.", e);
+        }
     }
 
     @Bean
