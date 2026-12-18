@@ -55,6 +55,10 @@ $env:VOYAGE_API_KEY = "..."; $env:ADMIN_KEY = "..."
 
 Öppna sedan http://localhost:8080. `MONGO_URI` läses från miljön, som i grupparbetet.
 
+## Render
+
+`render.yaml` är en Blueprint som skapar webbtjänsten `dokumentlasaren` (Docker) och en Redis, `dokumentlasaren-redis`, i Frankfurt. `REDIS_URL` kopplas automatiskt. `MONGO_URI`, `VOYAGE_API_KEY` och `ADMIN_KEY` fylls i när Blueprinten skapas. Atlas måste släppa in Render under Network Access.
+
 ## Webbsidan på elitrobban.se
 
 Klistra in `wordpress-snippet.html` i ett block av typen Anpassad HTML. Snippeten innehåller bara markup och stil. Koden laddas från `dokumentlasaren.js` på Render, så en ändring i den syns direkt utan att något behöver klistras in igen.

@@ -1,0 +1,31 @@
+# Render Blueprint: webbtjänsten och en Redis (Key Value) i samma region,
+# så att appen når Redis över Renders interna nät.
+services:
+  - type: keyvalue
+    name: dokumentlasaren-redis
+    region: frankfurt
+    plan: free
+    # Bara nycklar med utgångstid (cache, historik, tak per timme) får kastas när minnet
+    # tar slut. Statistiken har ingen utgångstid och ligger kvar.
+    maxmemoryPolicy: volatile-lru
+    ipAllowList: [] # Bara interna anslutningar
+
+  - type: web
+    name: dokumentlasaren
+    runtime: docker
+    region: frankfurt
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: dokumentlasaren-redis
+          property: connectionString
+      # Fylls i när Blueprinten skapas. Hamnar aldrig i Git.
+      - key: MONGO_URI
+        sync: false
+      - key: VOYAGE_API_KEY
+        sync: false
+      - key: ADMIN_KEY
+        sync: false
