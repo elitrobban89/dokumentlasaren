@@ -1,0 +1,132 @@
+package se.elitrobban.dokumentlasaren.service;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Gör om text till vektorer med Voyage AI. Ersätter grupparbetets EmbeddingService, som
+ * anropade Ollama (bge-m3) på den egna datorn.
+ *
+ * <p>Voyage vill veta om texten är en fråga eller ett dokument: "query" för frågan i
+ * vektorsökningen och "document" för bitarna vid import. Vektorerna går ändå att jämföra.
+ */
+@Service
+public class EmbeddingService {
+
+    /** Antal tal per vektor. Samma som bge-m3, så vektorindexet ser ut som i grupparbetet. */
+    public static final int DIMENSIONS = 1024;
+
+    private static final String VOYAGE_URL = "https://api.voyageai.com/v1/embeddings";
+    // Voyage tar högst 1 000 texter per anrop; 128 håller också anropet under tokentaket.
+    private static final int BATCH_SIZE = 128;
+
+    private final String apiKey;
+    private final String model;
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    public EmbeddingService(@Value("${voyage.api.key}") String apiKey,
+                            @Value("${voyage.model}") String model) {
+        this.apiKey = apiKey;
+        this.model = model;
+    }
+
+    /** En vektor per bit, i samma ordning som texterna. Används vid import. */
+    public List<List<Double>> embedDocuments(List<String> texts) {
+        List<List<Double>> vectors = new ArrayList<>();
+        for (int start = 0; start < texts.size(); start += BATCH_SIZE) {
+            vectors.addAll(request(texts.subList(start, Math.min(texts.size(), start + BATCH_SIZE)), "document"));
+        }
+        return vectors;
+    }
+
+    /** Vektorn för frågan i vektorsökningen. */
+    public List<Double> embedQuery(String query) {
+        return request(List.of(query), "query").getFirst();
+    }
+
+    private List<List<Double>> request(List<String> texts, String inputType) {
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new EmbeddingException("VOYAGE_API_KEY saknas.");
+        }
+        Map<String, Object> body = Map.of(
+                "input", texts,
+                "model", model,
+                "input_type", inputType,
+                "output_dimension", DIMENSIONS);
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(VOYAGE_URL))
+                    .timeout(Duration.ofSeconds(60))
+                    .header("Authorization", "Bearer " + apiKey)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body)))
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                throw new EmbeddingException("Voyage AI svarade med felkod "
+                        + response.statusCode() + ": " + shorten(response.body()));
+            }
+            return parseEmbeddings(mapper, response.body(), texts.size());
+        } catch (IOException e) {
+            throw new EmbeddingException("Kunde inte nå Voyage AI: " + e.getMessage(), e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new EmbeddingException("Avbruten medan Voyage AI anropades", e);
+        }
+    }
+
+    /**
+     * Läser vektorerna ur svaret. Voyage skickar dem i "data", var och en med sitt "index",
+     * så de sorteras efter index i stället för att lita på ordningen.
+     */
+    static List<List<Double>> parseEmbeddings(ObjectMapper mapper, String json, int expected) {
+        JsonNode data;
+        try {
+            data = mapper.readTree(json).path("data");
+        } catch (JacksonException e) {
+            throw new EmbeddingException("Voyage AI svarade med ogiltig JSON", e);
+        }
+        if (data.size() != expected) {
+            throw new EmbeddingException("Voyage AI gav " + data.size() + " vektorer, väntade " + expected);
+        }
+
+        @SuppressWarnings("unchecked")
+        List<Double>[] vectors = new List[expected];
+        for (int i = 0; i < data.size(); i++) {
+            JsonNode item = data.get(i);
+            int index = item.path("index").asInt(i);
+            List<Double> vector = mapper.convertValue(item.path("embedding"), new TypeReference<List<Double>>() {});
+            if (index < 0 || index >= expected || vector == null || vector.size() != DIMENSIONS) {
+                throw new EmbeddingException("Voyage AI gav en vektor med fel index eller storlek");
+            }
+            vectors[index] = vector;
+        }
+        return Arrays.asList(vectors);
+    }
+
+    private static String shorten(String text) {
+        if (text == null) {
+            return "";
+        }
+        return text.length() <= 200 ? text : text.substring(0, 200) + "...";
+    }
+}
