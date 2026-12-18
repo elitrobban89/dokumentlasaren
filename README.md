@@ -1,21 +1,71 @@
-# Dokumentläsaren (webb)
+# Dokumentläsaren
 
-Webbversionen av dokumentläsaren, som körs på [elitrobban.se/dokumentlasaren](https://elitrobban.se/dokumentlasaren/). Den läser in `.txt`, `.md` och `.pdf` och söker i dem på två sätt: fulltext (samma ord) och vektorer (samma betydelse). Redis sparar svaren i 10 minuter och räknar sökningar, HIT och MISS.
+[![CI](https://github.com/elitrobban89/dokumentlasaren/actions/workflows/ci.yml/badge.svg)](https://github.com/elitrobban89/dokumentlasaren/actions/workflows/ci.yml)
 
-Appen bygger på grupparbetet [ithsjava26/grupp1-dokumentlasaren](https://github.com/ithsjava26/grupp1-dokumentlasaren), som är en kommandotolk. Det här repot är fristående och ändrar ingenting där.
+En sökmotor för dokument som söker på två sätt samtidigt: på **orden** du skriver (fulltext) och på **vad du menar** (vektorer). Ställ en fråga, så ser du båda svaren sida vid sida.
 
-## Skillnader mot grupparbetet
+**Prova den:** [elitrobban.se/dokumentlasaren](https://elitrobban.se/dokumentlasaren/)
 
-| Grupparbetet | Webben |
+![Dokumentläsaren: sökfältet, två resultatkort och statistiken](docs/skarmbild.png)
+
+## Två sätt att söka
+
+Frågan *"vilken bil passar en stor familj"* mot demodatan (bilbeskrivningar):
+
+| | Samma ord (fulltext) | Samma betydelse (vektorer) |
+|---|---|---|
+| **Hur** | MongoDB:s text-index, rangordnat efter `textScore` | Frågan blir en vektor hos Voyage AI, och `$vectorSearch` i Atlas hittar de närmaste bitarna |
+| **Etta** | `volvo-240.pdf` (poäng 2,29) | `volvo-v70.md` (likhet 0,741) |
+| **Hittar** | Dokument som innehåller orden *bil*, *stor* och *familj* | Familjebilar, även där orden inte står i texten: Volvo V70, Kia Niro, Volvo XC60 |
+
+Svaret sparas i Redis i 10 minuter. Samma fråga igen svarar direkt från cachen, utan att Atlas eller Voyage AI behöver frågas, och sidan visar hur länge svaret ligger kvar.
+
+## Så hänger det ihop
+
+```mermaid
+flowchart LR
+    W["elitrobban.se<br/>WordPress-snippet"] -- "dokumentlasaren.js<br/>REST-API" --> S["Spring Boot<br/>på Render"]
+    S -- "cache, historik,<br/>statistik, tak" --> R[("Redis")]
+    S -- "text-index och<br/>$vectorSearch" --> M[("MongoDB Atlas")]
+    S -- "frågan och bitarna<br/>blir vektorer" --> V["Voyage AI"]
+```
+
+**Import** (bara admin): filen läses (PDF med PDFBox) → SHA-256 på texten avgör om den är ny, ändrad, oförändrad eller en dubblett → texten delas i bitar på hela meningar med överlapp → Voyage AI gör en vektor med 1 024 tal per bit → dokumentet och bitarna sparas i Atlas → cachen töms.
+
+**Sökning:** frågan räknas och sparas i besökarens historik → Redis svarar om svaret redan finns (HIT) → annars körs fulltext mot `documents` och vektorsökning mot `chunks` (MISS), och svaret sparas i Redis.
+
+## Teknik
+
+| Del | Används till |
 |---|---|
-| Kommandotolk (`CliApp`) | Spring Boot med REST-API och en webbsida |
-| Läser filer från en sökväg | Filerna laddas upp. Bara den som har `ADMIN_KEY` får ladda upp |
-| Ollama med `bge-m3` lokalt | Voyage AI (`voyage-4`), också 1024 tal per vektor |
-| Databasen `grupparbete`, collection `bilar` | Databasen `dokumentlasaren_webb`, collection `documents` |
-| Redis lokalt i Docker | Redis i molnet. Alla nycklar börjar med `webb:` |
-| Historiken är gemensam | Varje besökare har sin egen historik |
+| Java 27, Spring Boot 4.2 | REST-API och de statiska sidorna |
+| MongoDB Atlas (drivrutinen direkt) | Dokument, bitar, text-index och vektorindex |
+| Voyage AI (`voyage-4`) | Embeddings, 1 024 tal per vektor |
+| Redis (Jedis) | Cache, besökarnas historik, statistik och tak för antal sökningar |
+| PDFBox | Texten ur PDF-filer |
+| Render | Docker-tjänst och Redis (Key Value), Blueprint i `render.yaml` |
+| GitHub Actions | Bygge och 35 tester vid varje push |
 
-`Chunker` är oförändrad. Importen följer samma regler: SHA-256 på innehållet, inga dubbletter, nytt innehåll ersätter det gamla, och vektorerna räknas ut innan något sparas.
+## Data
+
+| Var | Vad |
+|---|---|
+| Atlas `documents` | `fileName`, `content`, `sha256`, `importedAt`. Text-index på `fileName` och `content` (svenska) |
+| Atlas `chunks` | `documentId`, `chunkIndex`, `text`, `embedding`. Vektorindexet `vector_index` (1 024 tal, cosinus) |
+| Redis `webb:cache:<typ>:<fråga>` | Sökresultatet som JSON, 10 minuter |
+| Redis `webb:history:<besökar-id>` | Besökarens 10 senaste frågor, en vecka |
+| Redis `webb:stats:*` | Antal frågor, HIT och MISS |
+| Redis `webb:ratelimit:<ip>:<timme>` | Antal sökningar per IP-adress, en timme |
+
+Indexen skapas när appen startar, om de inte redan finns. Atlas behöver någon minut innan ett nytt vektorindex går att söka i.
+
+## Säkerhet
+
+- **Besökarna kan bara söka** och se vilka filer som finns. Uppladdningen finns på `/admin.html` och kräver `ADMIN_KEY`, som jämförs i konstant tid. Saknas nyckeln är uppladdningen avstängd.
+- **Inget som laddas upp kan köras.** Filerna sparas aldrig som filer: bara texten tas ut och sparas i Atlas. Bara `.txt`, `.md` och `.pdf`, högst 10 MB per fil och 20 filer åt gången.
+- **Tak på sökningar:** 30 per IP-adress och timme, eftersom varje vektorsökning kostar ett anrop till Voyage AI. IP-adressen läses från `CF-Connecting-IP`, som inte går att förfalska bakom Cloudflare.
+- **Sidan skriver aldrig ut filinnehåll som HTML** (bara `textContent`), och historiken är besökarens egen, så ingen ser vad andra har sökt på.
+- **Omförsök:** svarar Voyage AI 429 eller med ett tillfälligt serverfel försöker importen igen upp till fyra gånger (högst 20 s väntan) och en sökning en gång till (högst 3 s).
 
 ## API
 
@@ -28,9 +78,23 @@ Appen bygger på grupparbetet [ithsjava26/grupp1-dokumentlasaren](https://github
 | `GET /api/health` | 200 om Atlas och Redis svarar, annars 503 |
 | `POST /api/admin/import` | Laddar upp filer (`files`, headern `X-Admin-Key`) |
 
-Varje IP-adress får göra 30 sökningar i timmen (`SEARCH_RATE_LIMIT`), eftersom varje vektorsökning kostar ett anrop till Voyage AI.
+## Köra lokalt
 
-## Miljövariabler
+Kräver Java 27, Docker (för Redis) och en `MONGO_URI` till Atlas.
+
+```powershell
+docker start redis
+$env:VOYAGE_API_KEY = "..."; $env:ADMIN_KEY = "..."
+.\mvnw.cmd spring-boot:run
+```
+
+Öppna http://localhost:8080 för sökningen och http://localhost:8080/admin.html för uppladdningen. Testfiler finns i `testdata/bilar`. Lokalt används samma Redis som grupparbetet, men alla nycklar börjar med `webb:`, så de krockar inte.
+
+```powershell
+.\mvnw.cmd verify   # bygger och kör de 35 testerna
+```
+
+### Miljövariabler
 
 | Variabel | Krävs | Standard |
 |---|---|---|
@@ -43,26 +107,45 @@ Varje IP-adress får göra 30 sökningar i timmen (`SEARCH_RATE_LIMIT`), efterso
 | `SEARCH_RATE_LIMIT` | nej | `30` |
 | `CORS_ALLOWED_ORIGINS` | nej | `https://elitrobban.se,http://localhost:8080` |
 
-Text-indexet och vektorindexet skapas när appen startar, om de inte redan finns. Atlas behöver någon minut innan vektorindexet går att söka i.
+Specialtecken i lösenordet i `MONGO_URI` måste vara URL-kodade (`%` blir `%25`, `@` blir `%40`). Annars stoppar appen vid start med ett tydligt fel.
 
-## Köra lokalt
+## Driftsättning
 
-```powershell
-docker start redis
-$env:VOYAGE_API_KEY = "..."; $env:ADMIN_KEY = "..."
-.\mvnw.cmd spring-boot:run
+1. **Render:** skapa en Blueprint från repot. `render.yaml` skapar webbtjänsten `dokumentlasaren` (Docker) och Redis-tjänsten `dokumentlasaren-redis` i Frankfurt, och kopplar `REDIS_URL`. Lägg in `MONGO_URI`, `VOYAGE_API_KEY` och `ADMIN_KEY` under **Environment**.
+2. **Atlas:** släpp in Render under **Network Access**.
+3. **Voyage AI:** lägg in en betalmetod. Utan den tillåts bara 3 anrop per minut.
+4. **WordPress:** klistra in `wordpress-snippet.html` i ett block av typen Anpassad HTML. Snippeten innehåller markup och stil, och koden laddas från `dokumentlasaren.js` på Render. Ändringar i JS-filen syns direkt, men ändras markupen måste snippeten klistras in igen.
+5. **Innehåll:** ladda upp filerna på `/admin.html`.
+
+Tjänsten ligger på Renders gratisnivå och somnar efter en stunds tystnad. Första sökningen efter en paus kan ta upp till en minut, och sidan säger till när det händer.
+
+## Projektstruktur
+
+```
+src/main/java/se/elitrobban/dokumentlasaren/
+├── config/    MongoConfig (anslutning och index), RedisConfig, WebConfig (CORS), ClientIp
+├── service/   Chunker, DocumentImporter, EmbeddingService (Voyage AI), SearchService (sökning och Redis)
+├── web/       SearchController, AdminController, ApiExceptionHandler
+└── model/     Hit, SearchResponse, ImportResult
+src/main/resources/static/
+├── dokumentlasaren.js   koden för sidan, delas av alla sidor
+├── index.html           testsidan på Render
+└── admin.html           sökningen plus uppladdningen
+wordpress-snippet.html   klistras in på elitrobban.se
+render.yaml              Render Blueprint
 ```
 
-Öppna sedan http://localhost:8080. `MONGO_URI` läses från miljön, som i grupparbetet.
+## Bakgrund
 
-## Render
+Dokumentläsaren började som ett grupparbete i Javakursen på ITHS: [ithsjava26/grupp1-dokumentlasaren](https://github.com/ithsjava26/grupp1-dokumentlasaren), en kommandotolk som körs på den egna datorn. Det här repot är webbversionen och påverkar inte grupparbetet.
 
-`render.yaml` är en Blueprint som skapar webbtjänsten `dokumentlasaren` (Docker) och en Redis, `dokumentlasaren-redis`, i Frankfurt. `REDIS_URL` kopplas automatiskt. `MONGO_URI`, `VOYAGE_API_KEY` och `ADMIN_KEY` fylls i när Blueprinten skapas. Atlas måste släppa in Render under Network Access.
+| Grupparbetet | Webbversionen |
+|---|---|
+| Kommandotolk (`CliApp`) | Spring Boot med REST-API och en webbsida |
+| Läser filer från en sökväg | Filerna laddas upp på adminsidan |
+| Ollama med `bge-m3` på den egna datorn | Voyage AI (`voyage-4`), också 1 024 tal per vektor |
+| Databasen `grupparbete`, collection `bilar` | Databasen `dokumentlasaren_webb`, collection `documents` |
+| Redis lokalt i Docker | Redis på Render, nycklar med prefixet `webb:` |
+| En gemensam historik | Varje besökare har sin egen historik |
 
-## Webbsidan på elitrobban.se
-
-Klistra in `wordpress-snippet.html` i ett block av typen Anpassad HTML. Snippeten innehåller bara markup och stil. Koden laddas från `dokumentlasaren.js` på Render, så en ändring i den syns direkt utan att något behöver klistras in igen.
-
-Besökarna kan bara söka och se vilka filer som finns. Uppladdningen ligger på adminsidan `https://dokumentlasaren.onrender.com/admin.html` och kräver `ADMIN_KEY`. Filerna sparas aldrig som filer: bara texten tas ut (PDF med PDFBox) och sparas i Atlas, så inget som laddas upp kan köras.
-
-Får Voyage AI för många anrop (429) eller ett tillfälligt serverfel försöker importen igen upp till fyra gånger och väntar högst 20 sekunder. En sökning försöker en gång till och väntar högst 3 sekunder.
+`Chunker` är oförändrad från grupparbetet, och importen följer samma regler: SHA-256 på innehållet, inga dubbletter, nytt innehåll ersätter det gamla, och vektorerna räknas ut innan något sparas.
