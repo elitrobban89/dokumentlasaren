@@ -62,3 +62,7 @@ $env:VOYAGE_API_KEY = "..."; $env:ADMIN_KEY = "..."
 ## Webbsidan på elitrobban.se
 
 Klistra in `wordpress-snippet.html` i ett block av typen Anpassad HTML. Snippeten innehåller bara markup och stil. Koden laddas från `dokumentlasaren.js` på Render, så en ändring i den syns direkt utan att något behöver klistras in igen.
+
+Besökarna kan bara söka och se vilka filer som finns. Uppladdningen ligger på adminsidan `https://dokumentlasaren.onrender.com/admin.html` och kräver `ADMIN_KEY`. Filerna sparas aldrig som filer: bara texten tas ut (PDF med PDFBox) och sparas i Atlas, så inget som laddas upp kan köras.
+
+Får Voyage AI för många anrop (429) eller ett tillfälligt serverfel försöker importen igen upp till fyra gånger och väntar högst 20 sekunder. En sökning försöker en gång till och väntar högst 3 sekunder.

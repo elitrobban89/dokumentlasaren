@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Dokumentläsaren: admin</title>
+</head>
+<body style="margin:2rem 1rem">
+<h1 style="font-family:system-ui,sans-serif;max-width:960px;margin:0 auto">Dokumentläsaren: admin</h1>
+<!-- Adminsidan. Samma som den publika sidan, plus uppladdningen. Kräver ADMIN_KEY. -->
+
+<style>
+  #dl-wrap { font-family: system-ui, sans-serif; color: #1d2433; max-width: 960px; margin: 0 auto; }
+  #dl-wrap * { box-sizing: border-box; }
+  #dl-wrap h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
+  #dl-wrap ol, #dl-wrap ul { margin: 0; padding-left: 1.25rem; }
+  #dl-wrap p { margin: .4rem 0; }
+  #dl-wrap .dl-row { display: flex; gap: .5rem; margin: 1rem 0; flex-wrap: wrap; }
+  #dl-wrap input[type=search] { flex: 1; min-width: 200px; padding: .6rem; font-size: 1rem; }
+  #dl-wrap button { padding: .6rem 1rem; font-size: 1rem; cursor: pointer; }
+  #dl-wrap .dl-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+  @media (max-width: 700px) { #dl-wrap .dl-columns { grid-template-columns: 1fr; } }
+  #dl-wrap .dl-box { border: 1px solid #d6dbe4; border-radius: 8px; padding: .75rem 1rem; background: #fff; }
+  #dl-wrap .dl-hit { margin: .6rem 0; }
+  #dl-wrap .dl-hit small, #dl-wrap .dl-muted { color: #5b6478; }
+  #dl-wrap .dl-badge { font-size: .75rem; padding: .1rem .4rem; border-radius: 4px; background: #e8ecf3; }
+  #dl-wrap .dl-HIT { background: #d7f3df; }
+  #dl-wrap .dl-error { color: #b3261e; }
+  #dl-wrap details { margin-top: 1.5rem; }
+</style>
+
+<div id="dl-wrap">
+  <form id="dl-search-form" class="dl-row">
+    <input type="search" id="dl-query" maxlength="200" placeholder="t.ex. vilken bil passar en stor familj" required>
+    <button type="submit">Sök</button>
+  </form>
+
+  <div class="dl-columns">
+    <section class="dl-box"><h2>Fulltext</h2><div id="dl-text-result" class="dl-muted">Ingen sökning än.</div></section>
+    <section class="dl-box"><h2>Betydelse</h2><div id="dl-vektor-result" class="dl-muted">Ingen sökning än.</div></section>
+  </div>
+
+  <div class="dl-columns">
+    <section class="dl-box"><h2>Dina senaste frågor</h2><ol id="dl-history"></ol></section>
+    <section class="dl-box"><h2>Statistik</h2><div id="dl-stats" class="dl-muted">Hämtar…</div></section>
+  </div>
+
+  <div class="dl-columns" style="grid-template-columns: 1fr">
+    <section class="dl-box"><h2>Dokument att söka i</h2><ul id="dl-documents"></ul></section>
+  </div>
+  <section class="dl-box" style="margin-top:1rem">
+    <h2>Ladda upp filer</h2>
+    <p class="dl-muted">.txt, .md och .pdf, högst 10 MB per fil och 20 filer åt gången.</p>
+    <form id="dl-upload-form" class="dl-row">
+      <input type="password" id="dl-admin-key" placeholder="Adminnyckel" required>
+      <input type="file" id="dl-files" multiple accept=".txt,.md,.pdf" required>
+      <button type="submit">Ladda upp</button>
+    </form>
+    <ul id="dl-upload-result"></ul>
+  </section>
+</div>
+
+<script src="/dokumentlasaren.js" defer></script>
+</body>
+</html>

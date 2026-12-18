@@ -83,7 +83,8 @@
     refresh();
   });
 
-  el("upload-form").addEventListener("submit", async event => {
+  // Uppladdningen finns bara på adminsidan (admin.html), inte på elitrobban.se
+  el("upload-form")?.addEventListener("submit", async event => {
     event.preventDefault();
     const data = new FormData();
     for (const file of el("files").files) data.append("files", file);

@@ -6,8 +6,9 @@
 <title>Dokumentläsaren</title>
 </head>
 <body style="margin:2rem 1rem">
-<!-- Testsida på Render. Samma markup som wordpress-snippet.html i repots rot. -->
 <h1 style="font-family:system-ui,sans-serif;max-width:960px;margin:0 auto">Dokumentläsaren</h1>
+<!-- Testsida på Render. Samma markup som wordpress-snippet.html i repots rot. -->
+
 <style>
   #dl-wrap { font-family: system-ui, sans-serif; color: #1d2433; max-width: 960px; margin: 0 auto; }
   #dl-wrap * { box-sizing: border-box; }
@@ -47,16 +48,6 @@
   <div class="dl-columns" style="grid-template-columns: 1fr">
     <section class="dl-box"><h2>Dokument att söka i</h2><ul id="dl-documents"></ul></section>
   </div>
-
-  <details>
-    <summary>Ladda upp filer (admin)</summary>
-    <form id="dl-upload-form" class="dl-row">
-      <input type="password" id="dl-admin-key" placeholder="Adminnyckel" required>
-      <input type="file" id="dl-files" multiple accept=".txt,.md,.pdf" required>
-      <button type="submit">Ladda upp</button>
-    </form>
-    <ul id="dl-upload-result"></ul>
-  </details>
 </div>
 
 <script src="/dokumentlasaren.js" defer></script>

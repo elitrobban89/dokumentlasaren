@@ -1,5 +1,7 @@
 <!-- Dokumentläsaren: klistras in i ett block "Anpassad HTML" på elitrobban.se/dokumentlasaren/.
-     Koden ligger i dokumentlasaren.js på Render. Byt adressen i sista raden om tjänsten får ett annat namn. -->
+     Koden ligger i dokumentlasaren.js på Render. Byt adressen i sista raden om tjänsten får ett annat namn.
+     Besökarna kan bara söka. Filerna laddas upp på adminsidan: dokumentlasaren.onrender.com/admin.html -->
+
 <style>
   #dl-wrap { font-family: system-ui, sans-serif; color: #1d2433; max-width: 960px; margin: 0 auto; }
   #dl-wrap * { box-sizing: border-box; }
@@ -39,16 +41,6 @@
   <div class="dl-columns" style="grid-template-columns: 1fr">
     <section class="dl-box"><h2>Dokument att söka i</h2><ul id="dl-documents"></ul></section>
   </div>
-
-  <details>
-    <summary>Ladda upp filer (admin)</summary>
-    <form id="dl-upload-form" class="dl-row">
-      <input type="password" id="dl-admin-key" placeholder="Adminnyckel" required>
-      <input type="file" id="dl-files" multiple accept=".txt,.md,.pdf" required>
-      <button type="submit">Ladda upp</button>
-    </form>
-    <ul id="dl-upload-result"></ul>
-  </details>
 </div>
 
 <script src="https://dokumentlasaren.onrender.com/dokumentlasaren.js" defer></script>
