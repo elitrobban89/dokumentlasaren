@@ -5,48 +5,166 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dokumentläsaren</title>
 </head>
-<body style="margin:2rem 1rem">
-<h1 style="font-family:system-ui,sans-serif;max-width:960px;margin:0 auto">Dokumentläsaren</h1>
+<body style="margin:2rem 1rem;background:#fff">
 <!-- Testsida på Render. Samma markup som wordpress-snippet.html i repots rot. -->
-
 <style>
-  #dl-wrap { font-family: system-ui, sans-serif; color: #1d2433; max-width: 960px; margin: 0 auto; }
+  #dl-wrap {
+    --dl-green: #014932; --dl-green-2: #395144; --dl-green-soft: #e3eee9; --dl-track: #d5e5dd;
+    --dl-peach: #ffefea; --dl-ink: #16211c; --dl-muted: #5b6b63; --dl-line: #e2e9e5; --dl-red: #b3261e;
+    font-family: var(--wp--preset--font-family--inter, Inter, system-ui, sans-serif);
+    color: var(--dl-ink); max-width: 1040px; margin: 0 auto; line-height: 1.5;
+  }
   #dl-wrap * { box-sizing: border-box; }
-  #dl-wrap h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
-  #dl-wrap ol, #dl-wrap ul { margin: 0; padding-left: 1.25rem; }
-  #dl-wrap p { margin: .4rem 0; }
-  #dl-wrap .dl-row { display: flex; gap: .5rem; margin: 1rem 0; flex-wrap: wrap; }
-  #dl-wrap input[type=search] { flex: 1; min-width: 200px; padding: .6rem; font-size: 1rem; }
-  #dl-wrap button { padding: .6rem 1rem; font-size: 1rem; cursor: pointer; }
-  #dl-wrap .dl-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
-  @media (max-width: 700px) { #dl-wrap .dl-columns { grid-template-columns: 1fr; } }
-  #dl-wrap .dl-box { border: 1px solid #d6dbe4; border-radius: 8px; padding: .75rem 1rem; background: #fff; }
-  #dl-wrap .dl-hit { margin: .6rem 0; }
-  #dl-wrap .dl-hit small, #dl-wrap .dl-muted { color: #5b6478; }
-  #dl-wrap .dl-badge { font-size: .75rem; padding: .1rem .4rem; border-radius: 4px; background: #e8ecf3; }
-  #dl-wrap .dl-HIT { background: #d7f3df; }
-  #dl-wrap .dl-error { color: #b3261e; }
-  #dl-wrap details { margin-top: 1.5rem; }
+  #dl-wrap h2, #dl-wrap h3, #dl-wrap p, #dl-wrap ol, #dl-wrap ul { margin: 0; padding: 0; }
+  #dl-wrap ul, #dl-wrap ol { list-style: none; }
+  #dl-wrap button { font: inherit; margin: 0; }
+
+  /* Sökrutan */
+  #dl-wrap .dl-hero { background: var(--dl-peach); border-radius: 24px; padding: clamp(1.25rem, 4vw, 2.5rem); }
+  #dl-wrap .dl-hero h2 { font-size: clamp(1.4rem, 3vw, 1.9rem); font-weight: 700; color: var(--dl-green); letter-spacing: -.01em; }
+  #dl-wrap .dl-hero > p { color: var(--dl-green-2); margin-top: .35rem; max-width: 46ch; }
+  #dl-wrap .dl-search { display: flex; gap: .5rem; margin-top: 1.25rem; background: #fff; border-radius: 999px;
+    padding: .4rem .4rem .4rem 1.1rem; box-shadow: 0 1px 2px rgba(1,73,50,.08), 0 8px 24px rgba(1,73,50,.08);
+    align-items: center; border: 2px solid transparent; transition: border-color .15s; }
+  #dl-wrap .dl-search:focus-within { border-color: var(--dl-green); }
+  #dl-wrap .dl-search svg { flex: none; color: var(--dl-muted); }
+  #dl-wrap .dl-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
+    font: inherit; font-size: 1.05rem; color: var(--dl-ink); padding: .55rem 0; }
+  #dl-wrap .dl-btn { background: var(--dl-green); color: #fff; border: 0; border-radius: 999px;
+    padding: .7rem 1.4rem; font-weight: 600; cursor: pointer; transition: background .15s; }
+  #dl-wrap .dl-btn:hover { background: var(--dl-green-2); }
+  #dl-wrap .dl-btn:disabled { opacity: .6; cursor: wait; }
+  #dl-wrap .dl-examples { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: 1rem; }
+  #dl-wrap .dl-examples span { color: var(--dl-green-2); font-size: .9rem; }
+  #dl-wrap .dl-chip { background: rgba(255,255,255,.75); color: var(--dl-green); border: 1px solid rgba(1,73,50,.15);
+    border-radius: 999px; padding: .3rem .8rem; font-size: .88rem; cursor: pointer; transition: background .15s, border-color .15s; }
+  #dl-wrap .dl-chip:hover { background: #fff; border-color: var(--dl-green); }
+  #dl-wrap .dl-status { margin-top: .9rem; font-size: .9rem; color: var(--dl-green-2); min-height: 1.35em; }
+
+  /* Resultaten */
+  #dl-wrap .dl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-top: 1.25rem; }
+  @media (max-width: 760px) { #dl-wrap .dl-grid { grid-template-columns: 1fr; } }
+  #dl-wrap .dl-grid > *, #dl-wrap .dl-kpis > * { min-width: 0; }
+  @media (max-width: 480px) {
+    #dl-wrap .dl-search { padding-left: .8rem; }
+    #dl-wrap .dl-btn { padding: .65rem 1rem; }
+    #dl-wrap .dl-meter-value { min-width: 0; }
+    #dl-wrap .dl-panel-head { flex-wrap: wrap; }
+    #dl-wrap .dl-pill { margin-left: 52px; font-size: .7rem; }
+  }
+  #dl-wrap .dl-panel-head > div { min-width: 0; }
+  #dl-wrap .dl-panel { background: #fff; border: 1px solid var(--dl-line); border-radius: 20px; padding: 1.25rem; }
+  #dl-wrap .dl-panel-head { display: flex; gap: .75rem; align-items: flex-start; margin-bottom: 1rem; }
+  #dl-wrap .dl-icon { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+    background: var(--dl-green-soft); color: var(--dl-green); }
+  #dl-wrap .dl-panel-head h3 { font-size: 1.05rem; font-weight: 700; }
+  #dl-wrap .dl-panel-head p { font-size: .82rem; color: var(--dl-muted); }
+  #dl-wrap .dl-pill { margin-left: auto; flex: none; font-size: .75rem; font-weight: 600; border-radius: 999px;
+    padding: .2rem .6rem; background: #eef1ef; color: var(--dl-muted); white-space: nowrap; }
+  #dl-wrap .dl-pill.dl-hit-pill { background: var(--dl-green-soft); color: var(--dl-green); }
+  #dl-wrap .dl-empty { color: var(--dl-muted); font-size: .92rem; padding: .5rem 0; }
+
+  #dl-wrap .dl-hit { padding: .85rem 0; border-top: 1px solid var(--dl-line); }
+  #dl-wrap .dl-hit:first-child { border-top: 0; padding-top: 0; }
+  #dl-wrap .dl-hit-head { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+  #dl-wrap .dl-rank { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--dl-green);
+    color: #fff; font-size: .78rem; font-weight: 700; display: grid; place-items: center; }
+  #dl-wrap .dl-file { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #dl-wrap .dl-chunk { flex: none; font-size: .75rem; color: var(--dl-muted); }
+  #dl-wrap .dl-type { flex: none; font-size: .65rem; font-weight: 700; letter-spacing: .04em; border-radius: 6px;
+    padding: .1rem .4rem; background: var(--dl-green-soft); color: var(--dl-green); }
+  #dl-wrap .dl-type.dl-pdf { background: #fbe4dd; color: #8a2d12; }
+  #dl-wrap .dl-meter { display: flex; align-items: center; gap: .6rem; margin: .5rem 0 .4rem 32px; }
+  #dl-wrap .dl-meter-track { flex: 1; height: 6px; border-radius: 999px; background: var(--dl-track); overflow: hidden; }
+  #dl-wrap .dl-meter-fill { height: 100%; border-radius: 999px; background: var(--dl-green); transition: width .4s ease; }
+  #dl-wrap .dl-meter-value { flex: none; font-size: .8rem; font-variant-numeric: tabular-nums; color: var(--dl-muted); min-width: 7.5em; text-align: right; }
+  #dl-wrap .dl-snippet { margin-left: 32px; font-size: .9rem; color: #33413a; }
+  #dl-wrap .dl-snippet mark { background: #fde7a8; color: inherit; border-radius: 3px; padding: 0 .1em; }
+
+  #dl-wrap .dl-skeleton { height: 64px; border-radius: 12px; margin-bottom: .75rem;
+    background: linear-gradient(90deg, #f1f4f2 25%, #e6ece9 50%, #f1f4f2 75%); background-size: 200% 100%;
+    animation: dl-shimmer 1.2s linear infinite; }
+  @keyframes dl-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  @media (prefers-reduced-motion: reduce) { #dl-wrap .dl-skeleton { animation: none; } #dl-wrap * { transition: none !important; } }
+  #dl-wrap .dl-error { color: var(--dl-red); font-size: .92rem; }
+
+  /* Statistiken */
+  #dl-wrap .dl-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-top: 1.25rem; }
+  @media (max-width: 760px) { #dl-wrap .dl-kpis { grid-template-columns: repeat(2, 1fr); } }
+  #dl-wrap .dl-kpi { background: #fff; border: 1px solid var(--dl-line); border-radius: 16px; padding: 1rem 1.1rem; }
+  #dl-wrap .dl-kpi-label { font-size: .82rem; color: var(--dl-muted); }
+  #dl-wrap .dl-kpi-value { font-size: 1.9rem; font-weight: 700; color: var(--dl-green); font-variant-numeric: tabular-nums; line-height: 1.2; margin-top: .15rem; }
+  #dl-wrap .dl-kpi-note { font-size: .78rem; color: var(--dl-muted); }
+
+  /* Historik och dokument */
+  #dl-wrap .dl-list { display: flex; flex-wrap: wrap; gap: .5rem; }
+  #dl-wrap .dl-doc { display: inline-flex; align-items: center; gap: .45rem; border: 1px solid var(--dl-line);
+    border-radius: 10px; padding: .35rem .6rem; font-size: .88rem; background: #fafcfb; }
+  #dl-wrap .dl-history .dl-chip { background: var(--dl-green-soft); border-color: transparent; }
+
+  /* Adminsidan */
+  #dl-wrap .dl-box { background: #fff; border: 1px solid var(--dl-line); border-radius: 20px; padding: 1.25rem; }
+  #dl-wrap .dl-row { display: flex; gap: .5rem; flex-wrap: wrap; margin: 1rem 0; }
+  #dl-wrap .dl-row input { font: inherit; padding: .55rem .7rem; border: 1px solid var(--dl-line); border-radius: 10px; }
+  #dl-wrap .dl-row button { background: var(--dl-green); color: #fff; border: 0; border-radius: 999px; padding: .6rem 1.2rem; font-weight: 600; cursor: pointer; }
+  #dl-wrap .dl-muted { color: var(--dl-muted); }
+  #dl-wrap #dl-upload-result li { padding: .2rem 0; }
 </style>
 
 <div id="dl-wrap">
-  <form id="dl-search-form" class="dl-row">
-    <input type="search" id="dl-query" maxlength="200" placeholder="t.ex. vilken bil passar en stor familj" required>
-    <button type="submit">Sök</button>
-  </form>
+  <section class="dl-hero">
+    <h2>Sök i bilbeskrivningarna</h2>
+    <p>Samma fråga söks på två sätt: på orden du skriver och på vad du menar.</p>
+    <form id="dl-search-form" class="dl-search" role="search">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" id="dl-query" maxlength="200" placeholder="Vilken bil passar en stor familj?" aria-label="Din fråga" required>
+      <button type="submit" class="dl-btn" id="dl-submit">Sök</button>
+    </form>
+    <div class="dl-examples">
+      <span>Prova:</span>
+      <button type="button" class="dl-chip" data-q="vilken bil passar en stor familj">vilken bil passar en stor familj</button>
+      <button type="button" class="dl-chip" data-q="elbil från USA">elbil från USA</button>
+      <button type="button" class="dl-chip" data-q="säker svensk bil">säker svensk bil</button>
+      <button type="button" class="dl-chip" data-q="snål bil för pendling">snål bil för pendling</button>
+    </div>
+    <p class="dl-status" id="dl-status" aria-live="polite"></p>
+  </section>
 
-  <div class="dl-columns">
-    <section class="dl-box"><h2>Fulltext</h2><div id="dl-text-result" class="dl-muted">Ingen sökning än.</div></section>
-    <section class="dl-box"><h2>Betydelse</h2><div id="dl-vektor-result" class="dl-muted">Ingen sökning än.</div></section>
+  <div class="dl-grid">
+    <section class="dl-panel" aria-labelledby="dl-text-title">
+      <div class="dl-panel-head">
+        <span class="dl-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg></span>
+        <div><h3 id="dl-text-title">Samma ord</h3><p>Fulltextsökning i MongoDB Atlas</p></div>
+        <span class="dl-pill" id="dl-text-pill" hidden></span>
+      </div>
+      <div id="dl-text-result" aria-live="polite"><p class="dl-empty">Hittar dokument som innehåller orden i frågan. Bästa träffen först.</p></div>
+    </section>
+    <section class="dl-panel" aria-labelledby="dl-vektor-title">
+      <div class="dl-panel-head">
+        <span class="dl-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17l.7 1.8 1.8.7-1.8.7L19 22l-.7-1.8-1.8-.7 1.8-.7z"/></svg></span>
+        <div><h3 id="dl-vektor-title">Samma betydelse</h3><p>Vektorsökning med Voyage AI</p></div>
+        <span class="dl-pill" id="dl-vektor-pill" hidden></span>
+      </div>
+      <div id="dl-vektor-result" aria-live="polite"><p class="dl-empty">Hittar stycken som handlar om samma sak, även när orden inte står i texten.</p></div>
+    </section>
   </div>
 
-  <div class="dl-columns">
-    <section class="dl-box"><h2>Dina senaste frågor</h2><ol id="dl-history"></ol></section>
-    <section class="dl-box"><h2>Statistik</h2><div id="dl-stats" class="dl-muted">Hämtar…</div></section>
+  <div class="dl-kpis" id="dl-stats">
+    <div class="dl-kpi"><div class="dl-kpi-label">Frågor</div><div class="dl-kpi-value" id="dl-stat-searches">–</div><div class="dl-kpi-note">sedan start</div></div>
+    <div class="dl-kpi"><div class="dl-kpi-label">Svar från cache</div><div class="dl-kpi-value" id="dl-stat-hitrate">–</div><div class="dl-kpi-note" id="dl-stat-hitnote">Redis, 10 minuter</div></div>
+    <div class="dl-kpi"><div class="dl-kpi-label">Dokument</div><div class="dl-kpi-value" id="dl-stat-docs">–</div><div class="dl-kpi-note">txt, md och pdf</div></div>
+    <div class="dl-kpi"><div class="dl-kpi-label">Bitar med vektorer</div><div class="dl-kpi-value" id="dl-stat-chunks">–</div><div class="dl-kpi-note">1 024 tal per bit</div></div>
   </div>
 
-  <div class="dl-columns" style="grid-template-columns: 1fr">
-    <section class="dl-box"><h2>Dokument att söka i</h2><ul id="dl-documents"></ul></section>
+  <div class="dl-grid">
+    <section class="dl-panel dl-history">
+      <div class="dl-panel-head"><div><h3>Dina senaste frågor</h3><p>Klicka för att söka igen</p></div></div>
+      <ol class="dl-list" id="dl-history"></ol>
+    </section>
+    <section class="dl-panel">
+      <div class="dl-panel-head"><div><h3>Dokument att söka i</h3><p>Demodata: bilbeskrivningar</p></div></div>
+      <ul class="dl-list" id="dl-documents"></ul>
+    </section>
   </div>
 </div>
 
