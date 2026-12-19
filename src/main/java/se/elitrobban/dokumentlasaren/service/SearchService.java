@@ -33,6 +33,7 @@ public class SearchService {
 
     static final int MAX_HITS = 5;
     static final int SNIPPET_LENGTH = 150;
+    static final int TEXT_LENGTH = 2500;           // Så mycket av texten sidan och AI-svaret får se
     static final int CACHE_SECONDS = 600;          // 10 minuter, som i grupparbetet
     static final int HISTORY_SIZE = 10;
     static final int HISTORY_SECONDS = 7 * 24 * 3600; // En besökares historik sparas en vecka
@@ -64,7 +65,16 @@ public class SearchService {
      * försvinner av sig själv när timmen är slut.
      */
     public boolean allowSearch(String ip) {
-        String key = prefix + "ratelimit:" + ip + ":" + (System.currentTimeMillis() / 3_600_000);
+        return allow(ip);
+    }
+
+    /** Samma tak för AI-svaren, men en egen räknare: en fråga är både en sökning och ett svar. */
+    public boolean allowAnswer(String ip) {
+        return allow("svar:" + ip);
+    }
+
+    private boolean allow(String who) {
+        String key = prefix + "ratelimit:" + who + ":" + (System.currentTimeMillis() / 3_600_000);
         long count = redis.incr(key);
         if (count == 1) {
             redis.expire(key, 3600);
@@ -83,7 +93,7 @@ public class SearchService {
                     .sort(Sorts.metaTextScore("score"))
                     .limit(MAX_HITS)) {
                 hits.add(new Hit(hits.size() + 1, doc.getString("fileName"), null,
-                        doc.getDouble("score"), snippet(doc.getString("content"))));
+                        doc.getDouble("score"), snippet(doc.getString("content")), excerpt(doc.getString("content"))));
             }
             return hits;
         });
@@ -115,10 +125,34 @@ public class SearchService {
             List<Hit> hits = new ArrayList<>();
             for (Document hit : database.getCollection(MongoConfig.CHUNKS).aggregate(pipeline)) {
                 hits.add(new Hit(hits.size() + 1, hit.getString("file"), hit.getInteger("chunkIndex", 0),
-                        hit.getDouble("score"), snippet(hit.getString("text"))));
+                        hit.getDouble("score"), snippet(hit.getString("text")), excerpt(hit.getString("text"))));
             }
             return hits;
         });
+    }
+
+    /**
+     * Träffarna till AI-svaret. Sidan har nyss sökt på samma fråga, så de ligger oftast i Redis.
+     * En sådan läsning räknas inte i statistiken, som gäller besökarnas sökningar.
+     */
+    List<Hit> hits(String type, String query) {
+        String json = redis.get(cacheKey(type, query));
+        if (json != null) {
+            try {
+                List<Hit> hits = mapper.readValue(json, new TypeReference<List<Hit>>() {});
+                if (hits.stream().allMatch(h -> h.text() != null)) {
+                    return hits;
+                }
+            } catch (JacksonException e) {
+                // Trasigt värde: sök på nytt, precis som för ett gammalt värde utan text
+            }
+            redis.del(cacheKey(type, query));
+        }
+        return (type.equals("text") ? fullText(query) : vector(query)).hits();
+    }
+
+    private String cacheKey(String type, String query) {
+        return prefix + "cache:" + type + ":" + query.toLowerCase();
     }
 
     private interface Search {
@@ -130,7 +164,7 @@ public class SearchService {
      * en HIT, annars körs sökningen och svaret sparas i 10 minuter. Ett fel sparas aldrig.
      */
     private SearchResponse cached(String type, String query, Search search) {
-        String key = prefix + "cache:" + type + ":" + query.toLowerCase();
+        String key = cacheKey(type, query);
 
         String json = redis.get(key);
         if (json != null) {
@@ -224,6 +258,12 @@ public class SearchService {
         } catch (RuntimeException e) {
             return false;
         }
+    }
+
+    // Texten med sina radbrytningar, avkortad om dokumentet är långt
+    static String excerpt(String content) {
+        String text = content == null ? "" : content.strip();
+        return text.length() <= TEXT_LENGTH ? text : text.substring(0, TEXT_LENGTH) + "...";
     }
 
     // Början av texten på en rad, högst SNIPPET_LENGTH tecken (samma som i CliApp)

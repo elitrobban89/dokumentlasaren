@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import redis.clients.jedis.RedisClient;
 import se.elitrobban.dokumentlasaren.service.EmbeddingService;
+import se.elitrobban.dokumentlasaren.service.GroqService;
 import se.elitrobban.dokumentlasaren.service.SearchService;
 
 import java.util.LinkedHashMap;
@@ -28,13 +29,15 @@ public class SystemController {
     private final MongoDatabase database;
     private final RedisClient redis;
     private final SearchService searchService;
+    private final GroqService groq;
     private final String model;
 
     public SystemController(MongoDatabase database, RedisClient redis, SearchService searchService,
-                            @Value("${voyage.model}") String model) {
+                            GroqService groq, @Value("${voyage.model}") String model) {
         this.database = database;
         this.redis = redis;
         this.searchService = searchService;
+        this.groq = groq;
         this.model = model;
     }
 
@@ -47,6 +50,7 @@ public class SystemController {
         body.put("cache", orNull(() -> cacheVersion(redis.info("server"))));
         body.put("modell", model);
         body.put("dimensioner", EmbeddingService.DIMENSIONS);
+        body.put("svarsmodell", groq.model());
         Map<String, Object> stats = orNull(searchService::stats);
         if (stats != null) {
             body.put("dokument", stats.get("documents"));

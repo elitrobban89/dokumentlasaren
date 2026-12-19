@@ -35,9 +35,9 @@
 
   // Render somnar efter en stunds tystnad. Tar svaret mer än 3 s visas varför.
   let pending = 0;
-  async function getJson(path, options = {}) {
+  async function getJson(path, options = {}, quiet = false) {
     pending++;
-    const slow = setTimeout(() => setStatus("Servern vaknar efter en paus. Första svaret kan ta upp till en minut."), 3000);
+    const slow = setTimeout(() => quiet || setStatus("Servern vaknar efter en paus. Första svaret kan ta upp till en minut."), 3000);
     try {
       const response = await fetch(API + path, {
         ...options,
@@ -135,10 +135,137 @@
           : "Hur väl orden matchar (textScore). Stapeln visas mot bästa träffen.";
       meter.append(track, make("span", "dl-meter-value", value));
 
-      card.append(head, meter,
-          type === "text" ? highlighted(clean(hit.snippet), result.query) : make("p", "dl-snippet", clean(hit.snippet)));
+      const body = full => {
+        const text = clean(full ? hit.text : hit.snippet);
+        return type === "text" ? highlighted(text, result.query) : make("p", "dl-snippet", text);
+      };
+      let shown = body(false);
+      card.append(head, meter, shown);
+      if (hit.text && hit.snippet.endsWith("...")) {
+        const more = make("button", "dl-more", "Visa mer");
+        more.type = "button";
+        more.setAttribute("aria-expanded", "false");
+        more.addEventListener("click", () => {
+          const open = more.getAttribute("aria-expanded") !== "true";
+          const next = body(open);
+          next.classList.toggle("dl-full", open);
+          shown.replaceWith(next);
+          shown = next;
+          more.setAttribute("aria-expanded", String(open));
+          more.textContent = open ? "Visa mindre" : "Visa mer";
+        });
+        card.append(more);
+      }
       target.append(card);
     }
+  }
+
+  // AI-svaret. Rutan och dess stil skapas här, så att WordPress-blocket inte behöver klistras in igen.
+  document.head.append(make("style", undefined, `
+    #dl-wrap .dl-panel.dl-answer { margin-top: 1.25rem; border-color: #bcd6ca; background: linear-gradient(180deg, #f4faf7, #fff 9rem); }
+    #dl-wrap .dl-panel.dl-answer[hidden] { display: none; }
+    #dl-wrap .dl-answer-text { max-width: 72ch; font-size: 1rem; line-height: 1.65; }
+    #dl-wrap .dl-answer-text > * + * { margin-top: .8rem; }
+    #dl-wrap .dl-answer-text ul { list-style: disc; padding-left: 1.3rem; }
+    #dl-wrap .dl-answer-text li + li { margin-top: .35rem; }
+    #dl-wrap .dl-cite { display: inline-block; min-width: 1.6em; margin: 0 .1em; padding: 0 .3em; border-radius: 5px; text-align: center;
+      background: var(--dl-green-soft); color: var(--dl-green); font-size: .72em; font-weight: 700; line-height: 1.6; vertical-align: .15em; cursor: help; }
+    #dl-wrap .dl-sources { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.1rem; }
+    #dl-wrap .dl-sources .dl-cite { vertical-align: 0; cursor: default; }
+    #dl-wrap .dl-answer-note { margin-top: .9rem; font-size: .8rem; color: var(--dl-muted); }
+    #dl-wrap .dl-answer .dl-skeleton { height: 16px; margin-bottom: .7rem; }
+    #dl-wrap .dl-answer .dl-skeleton:last-child { width: 60%; }
+    #dl-wrap .dl-more { margin: .35rem 0 0 32px; padding: .15rem 0; border: 0; background: none; color: var(--dl-green);
+      font-size: .85rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    #dl-wrap .dl-snippet.dl-full { white-space: pre-line; }`));
+
+  let answerBox;
+  function answerPanel() {
+    if (answerBox) return answerBox;
+    const panel = make("section", "dl-panel dl-answer");
+    panel.setAttribute("aria-labelledby", "dl-answer-title");
+    const head = make("div", "dl-panel-head");
+    const icon = make("span", "dl-icon", "💬");
+    icon.setAttribute("aria-hidden", "true");
+    const titles = make("div");
+    const title = make("h3", undefined, "Svar på din fråga");
+    title.id = "dl-answer-title";
+    titles.append(title, make("p", undefined, "Skrivet av AI utifrån dokumenten"));
+    head.append(icon, titles);
+    const content = make("div");
+    content.setAttribute("aria-live", "polite");
+    panel.append(head, content);
+    el("wrap").querySelector(".dl-grid").before(panel);
+    return answerBox = { panel, content };
+  }
+
+  // **fetstil**, *kursiv* och källnummer som [1] eller [1, 2]. Allt blir textnoder, aldrig HTML.
+  function inline(node, text, sources) {
+    for (const part of text.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|[[【]\d+(?:\s*,\s*\d+)*[\]】])/)) {
+      if (!part) continue;
+      if (part.startsWith("**") && part.length > 4) { node.append(make("strong", undefined, part.slice(2, -2))); continue; }
+      if (/^\*.+\*$/.test(part)) { node.append(make("em", undefined, part.slice(1, -1))); continue; }
+      if (!/^[[【]\d/.test(part)) { node.append(part); continue; }
+      for (const n of part.match(/\d+/g)) {
+        const source = sources.find(s => s.number === Number(n));
+        if (!source) continue; // Ett nummer som inte finns säger ingenting
+        const cite = make("span", "dl-cite", n);
+        cite.title = "Källa " + n + ": " + source.file;
+        node.append(cite);
+      }
+    }
+    return node;
+  }
+
+  function showAnswer(answer) {
+    const { panel, content } = answerPanel();
+    panel.hidden = !answer.available;
+    content.replaceChildren();
+    if (!answer.available) return;
+    if (answer.error) { content.append(make("p", "dl-empty", answer.error)); return; }
+
+    const text = make("div", "dl-answer-text");
+    let list = null, paragraph = null;
+    for (const line of answer.text.split("\n").map(l => l.trim())) {
+      const item = line.match(/^(?:[-*•]|\d+\.)\s+(.*)/);
+      if (!line) { paragraph = null; }
+      else if (item) {
+        if (!list) text.append(list = make("ul"));
+        paragraph = null;
+        list.append(inline(make("li"), item[1], answer.sources));
+      } else {
+        list = null;
+        if (paragraph) paragraph.append(" "); else text.append(paragraph = make("p"));
+        inline(paragraph, line.replace(/^#{1,6}\s+/, ""), answer.sources);
+      }
+    }
+
+    // Bara källorna som svaret hänvisar till
+    const used = new Set([...text.querySelectorAll(".dl-cite")].map(c => Number(c.textContent)));
+    const sources = make("div", "dl-sources");
+    for (const source of answer.sources.filter(s => used.has(s.number))) {
+      const doc = make("span", "dl-doc");
+      doc.append(make("span", "dl-cite", String(source.number)), typeBadge(source.file), make("span", undefined, source.file));
+      sources.append(doc);
+    }
+    content.append(text, sources, make("p", "dl-answer-note",
+        "Skrivet av " + answer.model.split("/").pop() + " via Groq" + (answer.cache === "HIT" ? ", sparat från en tidigare fråga" : "")
+        + ". AI kan göra fel, så kontrollera viktiga uppgifter i källorna."));
+  }
+
+  let answerNumber = 0;
+  async function askForAnswer(q) {
+    const mine = ++answerNumber;
+    const { panel, content } = answerPanel();
+    panel.hidden = false;
+    skeleton(content);
+    let answer;
+    try {
+      answer = await getJson("/api/answer?q=" + encodeURIComponent(q), {}, true);
+    } catch (e) {
+      answer = { available: true, error: "Inget AI-svar: " + e.message };
+    }
+    if (mine === answerNumber) showAnswer(answer);
   }
 
   async function refresh() {
@@ -188,10 +315,13 @@
     if (button) button.disabled = true;
     skeleton(el("text-result"));
     skeleton(el("vektor-result"));
+    answerNumber++; // Kommer svaret på förra frågan nu ska det inte visas
+    if (answerBox) answerBox.panel.hidden = true;
     try {
       const body = await getJson("/api/search?q=" + encodeURIComponent(q));
       showResult("text", body.text);
       showResult("vektor", body.vektor);
+      askForAnswer(q);
     } catch (e) {
       for (const type of ["text", "vektor"]) {
         setPill(type, null);
