@@ -32,7 +32,7 @@
     scen: scen,
     rader: [
       ['☕', 'Java', 'STARTAD', function (i) { return ihop(java(i), i.springBoot && 'Spring Boot ' + esc(i.springBoot)) || 'plattformen startad'; }],
-      ['🍃', 'MongoDB Atlas', 'ONLINE', function (i) { return ihop(i.db && '<b>' + esc(i.db) + '</b>', 'filerna, bitarna och indexen'); }],
+      ['🍃', 'MongoDB Atlas', 'ONLINE', function (i) { return ihop(i.db && '<b>' + esc(i.db.split('-')[0]) + '</b>', 'filerna, bitarna och indexen'); }],
       ['⚡', 'Redis', 'CACHE', function (i) { return ihop(i.cache && '<b>' + esc(i.cache) + '</b>', 'svaren sparas i 10 minuter'); }],
       ['🧠', 'Voyage AI', '', function (i) { return ihop(i.modell && '<b>' + esc(i.modell) + '</b>', i.dimensioner ? tal(i.dimensioner) + ' tal per textbit' : 'gör text till tal'); }],
       ['📄', 'Dokument', 'LIVE', function (i, e) { return i.dokument ? '<b>' + tal(i.dokument * e) + '</b> bilbeskrivningar att söka i' : 'PDF, TXT och Markdown'; }],
@@ -137,11 +137,11 @@
       })(t0);
     }
     function satt(p) { fyll.style.transform = 'scaleX(' + p + ')'; pct.textContent = Math.round(p * 100) + ' %'; }
-    // Kortet krymps så att hela ryms i fönstret. I en iframe är höjden sidans, inte skärmens.
+    // Kortet krymps så att hela ryms i fönstret eller i sin iframe.
     function passa() {
       kort.style.zoom = '';
       var ledig = lager.clientHeight - 70;
-      if (!iRam && ledig > 200 && kort.offsetHeight > ledig) kort.style.zoom = Math.max(0.6, ledig / kort.offsetHeight).toFixed(3);
+      if (ledig > 200 && kort.offsetHeight > ledig) kort.style.zoom = Math.max(0.6, ledig / kort.offsetHeight).toFixed(3);
     }
 
     function stang() {
