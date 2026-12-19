@@ -37,8 +37,9 @@
     rader: [
       ['☕', 'Java', 'STARTAD', function (i) { return ihop(java(i), i.springBoot && 'Spring Boot ' + esc(i.springBoot)) || 'plattformen startad'; }],
       ['🍃', 'MongoDB Atlas', 'ONLINE', function (i) { return ihop(i.db && '<b>' + esc(i.db.split('-')[0]) + '</b>', 'filerna, bitarna och indexen'); }],
-      ['⚡', 'Redis', 'CACHE', function (i) { return ihop(i.cache && '<b>' + esc(i.cache) + '</b>', 'svaren sparas i 10 minuter'); }],
+      ['⚡', 'Redis', 'CACHE', function (i) { return ihop(i.cache && '<b>' + esc(i.cache) + '</b>', 'träffarna sparas i 10 minuter'); }],
       ['🧠', 'Voyage AI', '', function (i) { return ihop(i.modell && '<b>' + esc(i.modell) + '</b>', i.dimensioner ? tal(i.dimensioner) + ' tal per textbit' : 'gör text till tal'); }],
+      ['💬', 'Groq AI', 'SVARAR', function (i) { return ihop(i.svarsmodell && '<b>' + esc(i.svarsmodell.split('/').pop()) + '</b>', 'skriver svaret ur dokumenten'); }],
       ['📄', 'Dokument', 'LIVE', function (i, e) { return i.dokument ? '<b>' + tal(i.dokument * e) + '</b> bilbeskrivningar att söka i' : 'PDF, TXT och Markdown'; }],
       ['✂️', 'Textbitar', 'LIVE', function (i, e) { return i.bitar ? '<b>' + tal(i.bitar * e) + '</b> bitar med varsin vektor' : 'dokumenten delas i bitar'; }],
       ['🔤', 'Samma ord', '', function () { return 'fulltextsökning på svenska'; }],

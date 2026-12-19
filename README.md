@@ -28,7 +28,7 @@ Under sökrutan står ett svar på själva frågan, skrivet av en språkmodell h
 
 1. De fem bästa bitarna från vektorsökningen, plus högst två dokument som bara fulltextsökningen hittade, skickas med frågan till modellen.
 2. Modellen får bara använda det som står där, och skriver källans nummer efter varje påstående. Svarar dokumenten inte på frågan ska den säga det.
-3. Sidan visar svaret med källorna under. Det är ett eget anrop, så sökresultaten visas direkt och svaret fylls på efter någon sekund.
+3. Sidan visar svaret med källorna under. Badgen *Groq AI svarar* överst syns när servern har en nyckel till Groq. Det är ett eget anrop, så sökresultaten visas direkt och svaret fylls på efter någon sekund.
 
 Svaret sparas i Redis i ett dygn, eftersom Groqs gratisnivå ger 100 anrop per dygn och modell, delat av kontots alla appar. Av samma skäl finns ett dagstak på 50 nya svar (`ANSWER_DAILY_LIMIT`). Är den första modellen full provas nästa, och utan svar från Groq fungerar sökningen som vanligt. AI kan göra fel, så sidan ber läsaren kontrollera viktiga uppgifter i källorna.
 

@@ -177,7 +177,29 @@
     #dl-wrap .dl-answer .dl-skeleton:last-child { width: 60%; }
     #dl-wrap .dl-more { margin: .35rem 0 0 32px; padding: .15rem 0; border: 0; background: none; color: var(--dl-green);
       font-size: .85rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-    #dl-wrap .dl-snippet.dl-full { white-space: pre-line; }`));
+    #dl-wrap .dl-snippet.dl-full { white-space: pre-line; }
+    #dl-wrap .dl-ai, #dl-wrap .dl-pill.dl-ai { display: inline-flex; align-items: center; gap: .45rem; background: var(--dl-green); color: #fff; }
+    #dl-wrap .dl-pill.dl-ai[hidden] { display: none; }
+    #dl-wrap .dl-ai::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #4ade80; }
+    #dl-wrap .dl-hero .dl-ai { margin-bottom: .8rem; padding: .3rem .8rem; border-radius: 999px; font-size: .8rem; font-weight: 600; }
+    #dl-wrap .dl-hero .dl-ai::before, #dl-wrap .dl-ai.dl-writing::before { animation: dl-pulse 1.6s ease-out infinite; }
+    @keyframes dl-pulse { from { box-shadow: 0 0 0 0 rgba(74,222,128,.7); } to { box-shadow: 0 0 0 8px rgba(74,222,128,0); } }
+    @media (prefers-reduced-motion: reduce) { #dl-wrap .dl-ai::before { animation: none !important; } }`));
+
+  const shortModel = model => model.split("/").pop();
+
+  // Badgen överst visas bara när servern har en nyckel till Groq
+  async function showAiBadge() {
+    try {
+      const { svarsmodell } = await getJson("/api/system", {}, true);
+      if (!svarsmodell) return;
+      const badge = make("span", "dl-ai", "Groq AI svarar");
+      badge.title = "Svaren skrivs av " + shortModel(svarsmodell) + " via Groq, utifrån dokumenten";
+      el("wrap").querySelector(".dl-hero").prepend(badge);
+    } catch (e) {
+      // Utan badge fungerar sidan som vanligt, och refresh() säger till om servern inte svarar
+    }
+  }
 
   let answerBox;
   function answerPanel() {
@@ -191,12 +213,13 @@
     const title = make("h3", undefined, "Svar på din fråga");
     title.id = "dl-answer-title";
     titles.append(title, make("p", undefined, "Skrivet av AI utifrån dokumenten"));
-    head.append(icon, titles);
+    const badge = make("span", "dl-pill dl-ai");
+    head.append(icon, titles, badge);
     const content = make("div");
     content.setAttribute("aria-live", "polite");
     panel.append(head, content);
     el("wrap").querySelector(".dl-grid").before(panel);
-    return answerBox = { panel, content };
+    return answerBox = { panel, content, badge };
   }
 
   // **fetstil**, *kursiv* och källnummer som [1] eller [1, 2]. Allt blir textnoder, aldrig HTML.
@@ -218,10 +241,13 @@
   }
 
   function showAnswer(answer) {
-    const { panel, content } = answerPanel();
+    const { panel, content, badge } = answerPanel();
     panel.hidden = !answer.available;
     content.replaceChildren();
     if (!answer.available) return;
+    badge.hidden = Boolean(answer.error);
+    badge.classList.remove("dl-writing");
+    badge.textContent = "Groq AI har svarat";
     if (answer.error) { content.append(make("p", "dl-empty", answer.error)); return; }
 
     const text = make("div", "dl-answer-text");
@@ -249,15 +275,18 @@
       sources.append(doc);
     }
     content.append(text, sources, make("p", "dl-answer-note",
-        "Skrivet av " + answer.model.split("/").pop() + " via Groq" + (answer.cache === "HIT" ? ", sparat från en tidigare fråga" : "")
+        "Skrivet av " + shortModel(answer.model) + " via Groq" + (answer.cache === "HIT" ? ", sparat från en tidigare fråga" : "")
         + ". AI kan göra fel, så kontrollera viktiga uppgifter i källorna."));
   }
 
   let answerNumber = 0;
   async function askForAnswer(q) {
     const mine = ++answerNumber;
-    const { panel, content } = answerPanel();
+    const { panel, content, badge } = answerPanel();
     panel.hidden = false;
+    badge.hidden = false;
+    badge.classList.add("dl-writing");
+    badge.textContent = "Groq AI svarar…";
     skeleton(content);
     let answer;
     try {
@@ -360,5 +389,6 @@
     refresh();
   });
 
+  showAiBadge();
   refresh();
 })();
