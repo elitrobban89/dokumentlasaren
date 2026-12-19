@@ -57,7 +57,7 @@ flowchart LR
 | Groq (`qwen/qwen3.8-27b`, reserv `openai/gpt-oss-120b`) | AI-svaret |
 | Redis (Jedis 8.1) | Cache, besökarnas historik, statistik och tak för antal sökningar |
 | PDFBox | Texten ur PDF-filer |
-| Render | Docker-tjänst och Redis (Key Value), Blueprint i `render.yaml` |
+| Render | Docker-tjänst och Key Value, Blueprint i `render.yaml`. Key Value kör Valkey, den fria versionen av Redis, med samma kommandon |
 | GitHub Actions | Bygge och 48 tester vid varje push |
 
 ## Data
