@@ -2,12 +2,15 @@
 // Uppstartsskärm för Dokumentläsaren: filerna läses, delas i bitar och blir punkter i ett rum
 // där det som betyder samma sak ligger nära varandra.
 //
-// Laddas av dokumentlasaren.js från samma server, så WordPress-snippeten behöver inte klistras om.
+// Finns i två exemplar: här, och i CarAdvice som dokumentlasaren-splash.js. WordPress-sidan hämtar
+// den från CarAdvice, som alltid är vaken, så att skärmen syns medan den här tjänsten vaknar.
+// Splash-vakten i CarAdvice säger till om exemplaren skiljer sig.
 (function () {
   'use strict';
 
-  // Svaret hämtas från Render, även när sidan visas på elitrobban.se.
+  // Siffrorna kommer alltid från Dokumentläsaren, även när filen laddas från CarAdvice.
   var SERVER = new URL(document.currentScript.src).origin;
+  if (/caradvice/.test(SERVER)) SERVER = 'https://dokumentlasaren.onrender.com';
 
   function scen() {
     var filer = [['PDF', '#b5523b', 0], ['TXT', '#2f6f8f', 0.9], ['MD', '#014932', 1.8]].map(function (f) {
@@ -161,11 +164,13 @@
     passa();
 
     var klara = 0, svarat = false;
+    // En rad får sin bock först när servern har svarat: en sovande databas är inte ONLINE.
+    function bocka(i) { rader[i].classList.add('klar'); rulla(i); }
     function slut() {
       if (slutat || klara < rader.length || !(svarat || Date.now() - start > MAX_VANTA)) return;
       slutat = true;
-      satt(1);
-      boot.textContent = APP.klart;
+      if (svarat) satt(1);
+      boot.textContent = svarat ? APP.klart : 'servern vaknar, det tar en stund till…';
       setTimeout(stang, 750);
     }
     fetch(APP.adress, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
@@ -173,7 +178,8 @@
         info = d || {};
         svarat = true;
         if (info.deployCommit) rot.querySelector('.fot code').textContent = 'main · ' + info.deployCommit;
-        for (var i = 0; i < klara; i++) rulla(i);
+        for (var i = 0; i < klara; i++) bocka(i);
+        satt(0.92 * klara / rader.length);
         slut();
       });
     setTimeout(slut, MAX_VANTA + 50);
@@ -187,10 +193,10 @@
       }, lugnt ? 0 : 250 + i * RADTID);
       setTimeout(function () {
         if (stangd) return;
-        rad.classList.add('klar');
         klara++;
-        rulla(i);
-        satt(0.92 * klara / rader.length);
+        if (svarat) bocka(i);
+        satt((svarat ? 0.92 : 0.5) * klara / rader.length);
+        if (klara === rader.length && !svarat) boot.textContent = 'servern vaknar…';
         slut();
       }, lugnt ? 10 : 250 + i * RADTID + 330);
     });

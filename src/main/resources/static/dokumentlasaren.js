@@ -14,8 +14,9 @@
   const el = id => document.getElementById("dl-" + id);
   if (!el("wrap")) return; // Sidan saknar markupen
 
-  // Uppstartsskärmen, en gång per flik. Laddas härifrån så att WordPress-snippeten inte behöver ändras.
-  if (!el("upload-form")) {
+  // Uppstartsskärmen, en gång per flik. WordPress-sidan har den redan från CarAdvice (visaSplash finns då).
+  // Vaknade servern så sent att besökaren redan skriver ska ingen skärm lägga sig över sökrutan.
+  if (!el("upload-form") && !window.visaSplash && !el("query").value && document.activeElement !== el("query")) {
     const splash = document.createElement("script");
     splash.src = new URL("splash.js", document.currentScript.src).href;
     document.head.append(splash);
