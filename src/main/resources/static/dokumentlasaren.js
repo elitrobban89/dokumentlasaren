@@ -14,6 +14,13 @@
   const el = id => document.getElementById("dl-" + id);
   if (!el("wrap")) return; // Sidan saknar markupen
 
+  // Uppstartsskärmen, en gång per flik. Laddas härifrån så att WordPress-snippeten inte behöver ändras.
+  if (!el("upload-form")) {
+    const splash = document.createElement("script");
+    splash.src = new URL("splash.js", document.currentScript.src).href;
+    document.head.append(splash);
+  }
+
   const number = new Intl.NumberFormat("sv-SE");
   const decimals = n => new Intl.NumberFormat("sv-SE", { minimumFractionDigits: n, maximumFractionDigits: n });
 

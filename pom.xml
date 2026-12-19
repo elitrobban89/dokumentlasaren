@@ -8,7 +8,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
+        <version>4.2.1</version>
     </parent>
 
     <groupId>se.elitrobban</groupId>
@@ -18,10 +18,10 @@
 
     <properties>
         <java.version>27</java.version>
-        <!-- Samma versioner som grupparbetet. Spring Boot styr annars versionen av alla
+        <!-- Egna versioner, som i grupparbetet. Spring Boot styr annars versionen av alla
              MongoDB-delar (driver-core, bson), och en blandning kraschar vid start. -->
         <mongodb.version>5.17.0</mongodb.version>
-        <jedis.version>8.0.1</jedis.version>
+        <jedis.version>8.1.0</jedis.version>
     </properties>
 
     <dependencies>

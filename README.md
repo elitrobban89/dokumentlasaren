@@ -38,13 +38,13 @@ flowchart LR
 
 | Del | Används till |
 |---|---|
-| Java 27, Spring Boot 4.2 | REST-API och de statiska sidorna |
+| Java 27, Spring Boot 4.2.1 | REST-API och de statiska sidorna |
 | MongoDB Atlas (drivrutinen direkt) | Dokument, bitar, text-index och vektorindex |
 | Voyage AI (`voyage-4`) | Embeddings, 1 024 tal per vektor |
-| Redis (Jedis) | Cache, besökarnas historik, statistik och tak för antal sökningar |
+| Redis (Jedis 8.1) | Cache, besökarnas historik, statistik och tak för antal sökningar |
 | PDFBox | Texten ur PDF-filer |
 | Render | Docker-tjänst och Redis (Key Value), Blueprint i `render.yaml` |
-| GitHub Actions | Bygge och 35 tester vid varje push |
+| GitHub Actions | Bygge och 37 tester vid varje push |
 
 ## Data
 
@@ -75,6 +75,7 @@ Indexen skapas när appen startar, om de inte redan finns. Atlas behöver någon
 | `GET /api/history` | Besökarens senaste frågor (headern `X-Visitor-Id`) |
 | `GET /api/stats` | Frågor, HIT, MISS, antal dokument och bitar |
 | `GET /api/documents` | Filerna som går att söka i |
+| `GET /api/system` | Versionerna som kör just nu (Java, Spring Boot, MongoDB, Redis/Valkey) och antal dokument och bitar |
 | `GET /api/health` | 200 om Atlas och Redis svarar, annars 503 |
 | `POST /api/admin/import` | Laddar upp filer (`files`, headern `X-Admin-Key`) |
 
@@ -114,7 +115,7 @@ Specialtecken i lösenordet i `MONGO_URI` måste vara URL-kodade (`%` blir `%25`
 1. **Render:** skapa en Blueprint från repot. `render.yaml` skapar webbtjänsten `dokumentlasaren` (Docker) och Redis-tjänsten `dokumentlasaren-redis` i Frankfurt, och kopplar `REDIS_URL`. Lägg in `MONGO_URI`, `VOYAGE_API_KEY` och `ADMIN_KEY` under **Environment**.
 2. **Atlas:** släpp in Render under **Network Access**.
 3. **Voyage AI:** lägg in en betalmetod. Utan den tillåts bara 3 anrop per minut.
-4. **WordPress:** klistra in `wordpress-snippet.html` i ett block av typen Anpassad HTML. Snippeten innehåller markup och stil, och koden laddas från `dokumentlasaren.js` på Render. Ändringar i JS-filen syns direkt, men ändras markupen måste snippeten klistras in igen.
+4. **WordPress:** klistra in `wordpress-snippet.html` i ett block av typen Anpassad HTML. Snippeten innehåller markup och stil, och koden laddas från `dokumentlasaren.js` på Render. Ändringar i JS-filen och uppstartsskärmen (`splash.js`, visa igen med `?splash=1`) syns direkt, men ändras markupen måste snippeten klistras in igen.
 5. **Innehåll:** ladda upp filerna på `/admin.html`.
 
 Tjänsten ligger på Renders gratisnivå och somnar efter en stunds tystnad. Första sökningen efter en paus kan ta upp till en minut, och sidan säger till när det händer.
@@ -125,10 +126,11 @@ Tjänsten ligger på Renders gratisnivå och somnar efter en stunds tystnad. Fö
 src/main/java/se/elitrobban/dokumentlasaren/
 ├── config/    MongoConfig (anslutning och index), RedisConfig, WebConfig (CORS), ClientIp
 ├── service/   Chunker, DocumentImporter, EmbeddingService (Voyage AI), SearchService (sökning och Redis)
-├── web/       SearchController, AdminController, ApiExceptionHandler
+├── web/       SearchController, AdminController, SystemController, ApiExceptionHandler
 └── model/     Hit, SearchResponse, ImportResult
 src/main/resources/static/
 ├── dokumentlasaren.js   koden för sidan, delas av alla sidor
+├── splash.js            uppstartsskärmen, laddas av dokumentlasaren.js en gång per flik
 ├── index.html           testsidan på Render
 └── admin.html           sökningen plus uppladdningen
 wordpress-snippet.html   klistras in på elitrobban.se
