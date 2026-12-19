@@ -132,7 +132,7 @@ src/main/java/se/elitrobban/dokumentlasaren/
 └── model/     Hit, SearchResponse, ImportResult
 src/main/resources/static/
 ├── dokumentlasaren.js   koden för sidan, delas av alla sidor
-├── splash.js            uppstartsskärmen, laddas av dokumentlasaren.js en gång per flik
+├── splash.js            uppstartsskärmen, visas varje gång sidan laddas
 ├── index.html           testsidan på Render
 └── admin.html           sökningen plus uppladdningen
 wordpress-snippet.html   klistras in på elitrobban.se

@@ -14,7 +14,7 @@
   const el = id => document.getElementById("dl-" + id);
   if (!el("wrap")) return; // Sidan saknar markupen
 
-  // Uppstartsskärmen, en gång per flik. WordPress-sidan har den redan från CarAdvice (visaSplash finns då).
+  // Uppstartsskärmen, vid varje sidladdning. WordPress-sidan har den redan från CarAdvice (visaSplash finns då).
   // Vaknade servern så sent att besökaren redan skriver ska ingen skärm lägga sig över sökrutan.
   if (!el("upload-form") && !window.visaSplash && !el("query").value && document.activeElement !== el("query")) {
     const splash = document.createElement("script");
