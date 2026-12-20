@@ -389,6 +389,6 @@
     refresh();
   });
 
-  showAiBadge();
-  refresh();
+  // Uppstartsskärmen ligger kvar tills sidan är ifylld (APP.redo i splash.js)
+  Promise.all([showAiBadge(), refresh()]).then(() => { window.dokumentlasarenRedo = true; });
 })();

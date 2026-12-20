@@ -31,6 +31,8 @@
 
   var APP = {
     // Sidan laddas bara när någon öppnar eller laddar om den, så skärmen visas varje gång
+    // och den ligger kvar tills sidan går att använda: servern sover ibland och behöver upp till en minut.
+    vanta: 90000, redo: function () { return !document.getElementById('dl-wrap') || window.dokumentlasarenRedo; },
     id: 'dokumentlasaren', varje: true, namn: 'Dokumentläsaren', under: 'Sök på orden du skriver eller på vad du menar', logga: '📄', adress: SERVER + '/api/system',
     boot: ['ansluter till MongoDB Atlas…', 'läser filerna och delar dem i bitar…', 'lägger bitarna nära dem som liknar dem…'], klart: 'ställ din fråga',
     scen: scen,
@@ -64,11 +66,12 @@
   //   · en gång per flik (sessionStorage), eller vid varje sidladdning om APP.varje är satt. ?splash=1 tvingar fram den, window.visaSplash() också.
   //   · siffrorna och versionerna kommer ur /api/system, alltså ur det som kör. Saknas de visas
   //     raden utan tal, aldrig med påhittade.
-  //   · den väntar på svaret, men aldrig längre än MAX_VANTA. Esc eller Hoppa över stänger.
+  //   · den väntar på svaret, men aldrig längre än MAX_VANTA (APP.vanta). Har appen en APP.redo väntar den
+  //     också på att sidan är ifylld, högst REDO_VANTA efter svaret. Esc eller Hoppa över stänger.
   //   · allt ligger i en shadow root, så sidans stilar och splashens inte rör varandra. Stilarna
   //     läggs in som CSSStyleSheet och style-attribut sätts via CSSOM: båda går genom en CSP utan
   //     'unsafe-inline'.
-  var RADTID = 270, MAX_VANTA = 9000;
+  var RADTID = 270, MAX_VANTA = APP.vanta || 9000, REDO_VANTA = 8000;
   var lugnt = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var iRam = window.self !== window.top;
 
@@ -165,21 +168,33 @@
     document.body.appendChild(vard);
     passa();
 
-    var klara = 0, svarat = false;
+    var klara = 0, svarat = 0;         // svarat = tiden då servern svarade
     // En rad får sin bock först när servern har svarat: en sovande databas är inte ONLINE.
     function bocka(i) { rader[i].classList.add('klar'); rulla(i); }
     function slut() {
-      if (slutat || klara < rader.length || !(svarat || Date.now() - start > MAX_VANTA)) return;
+      if (slutat || stangd || klara < rader.length || !(svarat || Date.now() - start > MAX_VANTA)) return;
+      if (svarat && APP.redo && !APP.redo() && Date.now() - svarat < REDO_VANTA) { setTimeout(slut, 150); return; }
       slutat = true;
       if (svarat) satt(1);
       boot.textContent = svarat ? APP.klart : 'servern vaknar, det tar en stund till…';
       // Utan animationer (Windows: Animeringseffekter av) kommer allt på en gång. Låt det hinna läsas.
       setTimeout(stang, lugnt ? 2500 : 750);
     }
-    fetch(APP.adress, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
-      .then(function (d) {
+    // Svarar servern med fel medan den vaknar frågar vi igen, så länge det finns tid kvar.
+    function fraga() {
+      return fetch(APP.adress, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () {
+        if (stangd || Date.now() - start + 3000 > MAX_VANTA) return {};
+        return new Promise(function (vidare) { setTimeout(vidare, 3000); }).then(fraga);
+      });
+    }
+    // Stapeln kryper framåt medan servern vaknar, så att det syns att något händer.
+    var kryp = setInterval(function () {
+      if (stangd || svarat) { clearInterval(kryp); return; }
+      if (klara === rader.length) satt(0.5 + 0.4 * (1 - Math.exp((start - Date.now()) / 25000)));
+    }, 1000);
+    fraga().then(function (d) {
         info = d || {};
-        svarat = true;
+        svarat = Date.now();
         if (info.deployCommit) rot.querySelector('.fot code').textContent = 'main · ' + info.deployCommit;
         for (var i = 0; i < klara; i++) bocka(i);
         satt(0.92 * klara / rader.length);
@@ -199,7 +214,7 @@
         klara++;
         if (svarat) bocka(i);
         satt((svarat ? 0.92 : 0.5) * klara / rader.length);
-        if (klara === rader.length && !svarat) boot.textContent = 'servern vaknar…';
+        if (klara === rader.length && !svarat) boot.textContent = MAX_VANTA > 9000 ? 'servern vaknar, det kan ta upp till en minut…' : 'servern vaknar…';
         slut();
       }, lugnt ? 10 : 250 + i * RADTID + 330);
     });

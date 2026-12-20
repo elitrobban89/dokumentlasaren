@@ -139,7 +139,7 @@ Specialtecken i lösenordet i `MONGO_URI` måste vara URL-kodade (`%` blir `%25`
 4. **WordPress:** klistra in `wordpress-snippet.html` i ett block av typen Anpassad HTML. Snippeten innehåller markup och stil, och koden laddas från `dokumentlasaren.js` på Render. Ändringar i JS-filen och uppstartsskärmen (`splash.js`, visa igen med `?splash=1`) syns direkt, men ändras markupen måste snippeten klistras in igen.
 5. **Innehåll:** ladda upp filerna på `/admin.html`.
 
-Tjänsten ligger på Renders gratisnivå och somnar efter en stunds tystnad. Med Javas startcache (`app.aot`, inspelad när imagen byggs) vaknar den på 17 sekunder i stället för 62, uppmätt lokalt med samma resurser (0,1 processorkärna). WordPress-sidan hämtar uppstartsskärmen från CarAdvice, som alltid är vaken, så att den syns medan tjänsten vaknar. Filen där (`dokumentlasaren-splash.js`) är en kopia av `splash.js`: ändras den ena ska den andra kopieras om, och splash-vakten i CarAdvice säger till om de skiljer sig.
+Tjänsten ligger på Renders gratisnivå och somnar efter en stunds tystnad. Med Javas startcache (`app.aot`, inspelad när imagen byggs) vaknar den på 17 sekunder i stället för 62, uppmätt lokalt med samma resurser (0,1 processorkärna). WordPress-sidan hämtar uppstartsskärmen från CarAdvice, som alltid är vaken, så att den syns medan tjänsten vaknar. Den ligger kvar tills sidan är ifylld och går att använda, högst 90 sekunder (`APP.vanta` och `APP.redo`), och skriptet står först i snippeten så att sidan inte hinner visas före skärmen (2026-12-20). Filen där (`dokumentlasaren-splash.js`) är en kopia av `splash.js`: ändras den ena ska den andra kopieras om, och splash-vakten i CarAdvice säger till om de skiljer sig.
 
 ## Projektstruktur
 

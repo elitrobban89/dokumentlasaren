@@ -1,6 +1,9 @@
 <!-- Dokumentläsaren: klistras in i ett block "Anpassad HTML" på elitrobban.se/dokumentlasaren/.
      Koden ligger i dokumentlasaren.js på Render. Byt adressen i sista raden om tjänsten får ett annat namn.
      Besökarna kan bara söka. Filerna laddas upp på adminsidan: dokumentlasaren.onrender.com/admin.html -->
+<!-- Uppstartsskärmen ligger på CarAdvice, som alltid är vaken: den syns medan sökservern vaknar.
+     Den ska stå först, annars hinner sidan visas innan den kan användas. -->
+<script src="https://caradvice.onrender.com/dokumentlasaren-splash.js"></script>
 <style>
   #dl-wrap {
     --dl-green: #014932; --dl-green-2: #395144; --dl-green-soft: #e3eee9; --dl-track: #d5e5dd;
@@ -162,6 +165,4 @@
   </div>
 </div>
 
-<!-- Uppstartsskärmen ligger på CarAdvice, som alltid är vaken: den syns medan sökservern vaknar -->
-<script src="https://caradvice.onrender.com/dokumentlasaren-splash.js"></script>
 <script src="https://dokumentlasaren.onrender.com/dokumentlasaren.js" defer></script>
